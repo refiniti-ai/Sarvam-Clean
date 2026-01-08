@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sarvam Ops</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              background: '#050505', // Deep black
+              surface: 'rgba(255, 255, 255, 0.03)', // Glass surface
+              surface2: 'rgba(255, 255, 255, 0.08)', // Lighter glass
+              accent: '#a3e635', // neon green
+              accentGlow: 'rgba(163, 230, 53, 0.4)',
+              danger: '#ef4444',
+              warning: '#f59e0b',
+              text: '#f5f5f5',
+              muted: '#a3a3a3',
+            },
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+            backdropBlur: {
+              xs: '2px',
+            },
+            backgroundImage: {
+              'glass-gradient': 'linear-gradient(145deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 100%)',
+              'glow-conic': 'conic-gradient(from 180deg at 50% 50%, #2a8af6 0deg, #a853ba 180deg, #e92a67 360deg)',
+            }
+          },
+        },
+      };
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      body {
+        background-color: #050505;
+        color: #f5f5f5;
+        font-family: 'Inter', sans-serif;
+        background-image: 
+          radial-gradient(circle at 15% 50%, rgba(163, 230, 53, 0.08), transparent 25%), 
+          radial-gradient(circle at 85% 30%, rgba(59, 130, 246, 0.08), transparent 25%);
+        background-attachment: fixed;
+      }
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent; 
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #333; 
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #555; 
+      }
+      
+      .glass-panel {
+        background: rgba(20, 20, 20, 0.6);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+      }
+
+      .glass-card {
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01));
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+      }
+      
+      .glass-card:hover {
+        border-color: rgba(163, 230, 53, 0.3);
+        box-shadow: 0 0 15px rgba(163, 230, 53, 0.1);
+      }
+
+      .neon-text {
+        text-shadow: 0 0 10px rgba(163, 230, 53, 0.5);
+      }
+
+      /* Glassmorphism Select Inputs */
+      select {
+        background-color: rgba(255, 255, 255, 0.05) !important;
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        color: #f5f5f5 !important;
+        appearance: none;
+        background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+        background-repeat: no-repeat;
+        background-position: right 1rem center;
+        background-size: 1em;
+        padding-right: 2.5rem;
+      }
+      
+      /* Ensure options are readable on all OS */
+      select option {
+        background-color: #050505;
+        color: #f5f5f5;
+      }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.2.0",
+    "react-dom": "https://esm.sh/react-dom@18.2.0",
+    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+    "react/": "https://esm.sh/react@18.2.0/",
+    "lucide-react": "https://esm.sh/lucide-react@0.292.0",
+    "clsx": "https://esm.sh/clsx@2.0.0",
+    "tailwind-merge": "https://esm.sh/tailwind-merge@1.14.0",
+    "recharts": "https://esm.sh/recharts@2.12.0?external=react,react-dom",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/"
+  }
+}
+</script>
+</head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

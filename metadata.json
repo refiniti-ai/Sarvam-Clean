@@ -1,0 +1,7 @@
+{
+  "name": "Sarvam Ops",
+  "description": "Turno-like operations platform with multi-role portals, dark futuristic UI, and cross-referenced data overrides.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
