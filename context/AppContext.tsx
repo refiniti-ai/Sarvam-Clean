@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, Job, Role, InventoryOverride, JobStatus, ViewType, Issue, Property, Client, ChecklistItem } from '../types';
 import { MOCK_USERS, INITIAL_JOBS, MOCK_PROPERTIES, MOCK_CLIENTS } from '../mockData';
 import { translations, Language } from '../translations';
@@ -43,10 +43,25 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currentUser, setCurrentUser] = useState<User>(MOCK_USERS[0]); 
-  const [activeRole, setActiveRole] = useState<Role>(Role.ADMIN);
+interface AppProviderProps {
+  children: React.ReactNode;
+  authenticatedUser?: User | null;
+}
+
+export const AppProvider: React.FC<AppProviderProps> = ({ children, authenticatedUser }) => {
+  // Use authenticated user if provided, otherwise fall back to mock user
+  const initialUser = authenticatedUser || MOCK_USERS[0];
+  const [currentUser, setCurrentUser] = useState<User>(initialUser); 
+  const [activeRole, setActiveRole] = useState<Role>(initialUser.roles[0] || Role.ADMIN);
   const [currentView, setCurrentView] = useState<ViewType>('DASHBOARD');
+
+  // Sync with authenticated user when it changes
+  useEffect(() => {
+    if (authenticatedUser) {
+      setCurrentUser(authenticatedUser);
+      setActiveRole(authenticatedUser.roles[0] || Role.ADMIN);
+    }
+  }, [authenticatedUser]);
   
   const [jobs, setJobs] = useState<Job[]>(INITIAL_JOBS);
   const [users, setUsers] = useState<User[]>(MOCK_USERS);

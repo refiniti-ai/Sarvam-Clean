@@ -1,14 +1,26 @@
 import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
 import { Role } from './types';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { CleanerPortal } from './pages/CleanerPortal';
 import { InspectorPortal } from './pages/InspectorPortal';
 import { ClientPortal } from './pages/ClientPortal';
+import LoginPage from './pages/LoginPage';
 import { 
     SettingsView, TeamView, ScheduleView, HistoryView, ClientPropertiesManagementView, PayoutsView, AvailabilityView, AnalyticsView, ReportsView, WorkerPayoutsView
 } from './pages/Views';
+
+// Loading Spinner Component
+const LoadingScreen = () => (
+  <div className="min-h-screen bg-background flex items-center justify-center">
+    <div className="text-center">
+      <div className="w-16 h-16 border-4 border-accent/20 border-t-accent rounded-full animate-spin mb-4 mx-auto"></div>
+      <p className="text-muted text-sm font-medium">Loading...</p>
+    </div>
+  </div>
+);
 
 const AppContent = () => {
   const { activeRole, currentView } = useApp();
@@ -73,11 +85,33 @@ const AppContent = () => {
   );
 };
 
-const App = () => {
+// Auth-aware root component
+const AuthenticatedApp = () => {
+  const { isAuthenticated, isLoading, userProfile } = useAuth();
+
+  // Show loading screen while checking auth state
+  if (isLoading) {
+    return <LoadingScreen />;
+  }
+
+  // Show login page if not authenticated
+  if (!isAuthenticated) {
+    return <LoginPage />;
+  }
+
+  // Show main app if authenticated
   return (
-    <AppProvider>
+    <AppProvider authenticatedUser={userProfile}>
       <AppContent />
     </AppProvider>
+  );
+};
+
+const App = () => {
+  return (
+    <AuthProvider>
+      <AuthenticatedApp />
+    </AuthProvider>
   );
 };
 

@@ -5,22 +5,26 @@ import { cn } from '../../utils';
 // Extending type to allow string for derived status like "INCOMPLETE"
 export const StatusPill: React.FC<{ status: JobStatus | string, className?: string }> = ({ status, className }) => {
   const styles: Record<string, string> = {
-    [JobStatus.REQUESTED]: "bg-pink-500/10 text-pink-300 border border-pink-500/30 shadow-[0_0_10px_rgba(236,72,153,0.1)]",
-    [JobStatus.SCHEDULED]: "bg-neutral-600/20 text-neutral-300 border border-neutral-600/30",
-    [JobStatus.ACTIVE]: "bg-accent/10 text-accent border border-accent/30 shadow-[0_0_10px_rgba(163,230,53,0.2)]",
-    [JobStatus.COMPLETED]: "bg-blue-500/10 text-blue-300 border border-blue-500/30",
-    [JobStatus.INSPECTED]: "bg-purple-500/10 text-purple-300 border border-purple-500/30",
-    [JobStatus.REPORT_PENDING]: "bg-yellow-500/10 text-yellow-300 border border-yellow-500/30 animate-pulse",
-    [JobStatus.REPORT_SENT]: "bg-green-600/10 text-green-300 border border-green-600/30",
-    [JobStatus.PAYMENT_PENDING]: "bg-orange-500/10 text-orange-300 border border-orange-500/30",
-    [JobStatus.CANCELLED]: "bg-red-500/10 text-red-400 border border-red-500/30",
-    "INCOMPLETE": "bg-red-900/20 text-red-500 border border-red-500/50 font-bold",
+    [JobStatus.REQUESTED]: "bg-pink-500/15 text-pink-300 border border-pink-500/40 shadow-[0_0_15px_rgba(236,72,153,0.15)]",
+    [JobStatus.SCHEDULED]: "bg-accent/15 text-accent border border-accent/40 shadow-[0_0_15px_rgba(93,200,239,0.15)]",
+    [JobStatus.ACTIVE]: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 shadow-[0_0_15px_rgba(16,185,129,0.2)]",
+    [JobStatus.COMPLETED]: "bg-blue-500/15 text-blue-300 border border-blue-500/40 shadow-[0_0_15px_rgba(59,130,246,0.15)]",
+    [JobStatus.INSPECTED]: "bg-violet-500/15 text-violet-300 border border-violet-500/40 shadow-[0_0_15px_rgba(139,92,246,0.15)]",
+    [JobStatus.REPORT_PENDING]: "bg-amber-500/15 text-amber-300 border border-amber-500/40 shadow-[0_0_15px_rgba(245,158,11,0.15)] animate-pulse",
+    [JobStatus.REPORT_SENT]: "bg-teal-500/15 text-teal-300 border border-teal-500/40 shadow-[0_0_15px_rgba(20,184,166,0.15)]",
+    [JobStatus.PAYMENT_PENDING]: "bg-orange-500/15 text-orange-300 border border-orange-500/40 shadow-[0_0_15px_rgba(249,115,22,0.15)]",
+    [JobStatus.CANCELLED]: "bg-red-500/15 text-red-400 border border-red-500/40 shadow-[0_0_10px_rgba(239,68,68,0.1)]",
+    "INCOMPLETE": "bg-red-900/25 text-red-400 border border-red-500/60 shadow-[0_0_20px_rgba(239,68,68,0.2)] font-black",
   };
 
   const statusKey = status as string;
 
   return (
-    <span className={cn("px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-sm", styles[statusKey] || "bg-white/10 text-white", className)}>
+    <span className={cn(
+      "px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.1em] backdrop-blur-sm transition-all duration-300",
+      styles[statusKey] || "bg-white/10 text-white border border-white/20",
+      className
+    )}>
       {statusKey.replace('_', ' ')}
     </span>
   );

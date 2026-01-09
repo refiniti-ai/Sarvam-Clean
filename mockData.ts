@@ -36,27 +36,95 @@ export const MOCK_PROPERTIES: Property[] = [
     bedrooms: 4, bathrooms: 3, bedsCount: 5, bedTypes: "2 King, 2 Queen, 1 Twin", isPetFriendly: true, hasPool: true, hasPatio: true,
     doorCode: "4829", wifiName: "SunsetGuest", wifiPass: "waves123", instructions: "Alarm code 1234.",
     inventoryLocation: "Garage", inventoryAccess: "Lockbox",
-    inventoryConfig: [{ itemId: 'inv1', name: 'Paper Towels', unit: 'Rolls' }, { itemId: 'inv2', name: 'Soap', unit: 'Bottles' }]
+    inventoryConfig: [
+      { itemId: 'inv1', name: 'Paper Towels', unit: 'Rolls' }, 
+      { itemId: 'inv2', name: 'Soap', unit: 'Bottles' },
+      { itemId: 'inv3', name: 'Shampoo', unit: 'Bottles' },
+      { itemId: 'inv4', name: 'Toilet Paper', unit: 'Rolls' }
+    ],
+    customChecklist: [
+      { id: 'p1-c1', text: 'Clean all kitchen surfaces and appliances', requiresPhoto: true, requiresVideo: false, isCompleted: false },
+      { id: 'p1-c2', text: 'Vacuum and mop all floors', requiresPhoto: false, requiresVideo: false, isCompleted: false },
+      { id: 'p1-c3', text: 'Clean and sanitize all bathrooms', requiresPhoto: true, requiresVideo: false, isCompleted: false },
+      { id: 'p1-c4', text: 'Change all bed linens', requiresPhoto: false, requiresVideo: false, isCompleted: false },
+      { id: 'p1-c5', text: 'Clean pool area and patio furniture', requiresPhoto: true, requiresVideo: false, isCompleted: false },
+      { id: 'p1-c6', text: 'Check and refill all amenities', requiresPhoto: false, requiresVideo: false, isCompleted: false }
+    ],
+    status: 'ACTIVE',
+    defaultClientPay: 250,
+    defaultCleanerPay: 150,
+    defaultInspectorPay: 75
   },
   {
     id: 'p2', clientId: 'u4', name: 'Downtown Loft', address: '456 Main St, Los Angeles, CA',
     bedrooms: 1, bathrooms: 1, bedsCount: 1, bedTypes: "1 Queen", isPetFriendly: false, hasPool: false, hasPatio: false,
     doorCode: "9988", wifiName: "LoftNet", wifiPass: "dtla!", instructions: "Buzz #404.",
     inventoryLocation: "Cabinet", inventoryAccess: "Open",
-    inventoryConfig: [{ itemId: 'inv1', name: 'Paper Towels', unit: 'Rolls' }]
+    inventoryConfig: [
+      { itemId: 'inv1', name: 'Paper Towels', unit: 'Rolls' },
+      { itemId: 'inv5', name: 'Coffee Pods', unit: 'Pods' },
+      { itemId: 'inv6', name: 'Hand Soap', unit: 'Bottles' }
+    ],
+    customChecklist: [
+      { id: 'p2-c1', text: 'Deep clean kitchen including microwave and fridge', requiresPhoto: true, requiresVideo: false, isCompleted: false },
+      { id: 'p2-c2', text: 'Dust all surfaces and shelving', requiresPhoto: false, requiresVideo: false, isCompleted: false },
+      { id: 'p2-c3', text: 'Clean bathroom and replace towels', requiresPhoto: true, requiresVideo: false, isCompleted: false },
+      { id: 'p2-c4', text: 'Make bed with fresh linens', requiresPhoto: false, requiresVideo: false, isCompleted: false }
+    ],
+    status: 'ACTIVE',
+    defaultClientPay: 120,
+    defaultCleanerPay: 80,
+    defaultInspectorPay: 40
   },
   {
     id: 'p3', clientId: 'c2', name: 'Mountain Cabin', address: '789 Pine Way, Big Bear, CA',
     bedrooms: 3, bathrooms: 2, bedsCount: 4, bedTypes: "1 King, 3 Bunk", isPetFriendly: true, hasPool: false, hasPatio: true,
     doorCode: "1234", wifiName: "CabinWiFi", wifiPass: "bear123", instructions: "Key under mat.",
     inventoryLocation: "Shed", inventoryAccess: "Keypad 0000",
-    inventoryConfig: [{ itemId: 'inv3', name: 'Firewood', unit: 'Bundle' }]
+    inventoryConfig: [
+      { itemId: 'inv7', name: 'Firewood', unit: 'Bundle' },
+      { itemId: 'inv8', name: 'Matches', unit: 'Box' },
+      { itemId: 'inv9', name: 'Trash Bags', unit: 'Bags' },
+      { itemId: 'inv10', name: 'Paper Towels', unit: 'Rolls' }
+    ],
+    customChecklist: [
+      { id: 'p3-c1', text: 'Clean fireplace and remove ashes', requiresPhoto: true, requiresVideo: false, isCompleted: false },
+      { id: 'p3-c2', text: 'Vacuum all carpeted areas', requiresPhoto: false, requiresVideo: false, isCompleted: false },
+      { id: 'p3-c3', text: 'Clean both bathrooms thoroughly', requiresPhoto: true, requiresVideo: false, isCompleted: false },
+      { id: 'p3-c4', text: 'Check and clean patio/deck area', requiresPhoto: true, requiresVideo: false, isCompleted: false },
+      { id: 'p3-c5', text: 'Make all beds with fresh linens', requiresPhoto: false, requiresVideo: false, isCompleted: false },
+      { id: 'p3-c6', text: 'Stock firewood near fireplace', requiresPhoto: false, requiresVideo: false, isCompleted: false },
+      { id: 'p3-c7', text: 'Check for pet hair and clean if needed', requiresPhoto: false, requiresVideo: false, isCompleted: false }
+    ],
+    status: 'ACTIVE',
+    defaultClientPay: 180,
+    defaultCleanerPay: 110,
+    defaultInspectorPay: 55
   }
 ];
 
 const generateJob = (id: string, propIdx: number, status: JobStatus, date: string, cleanerId: string = 'u2', isPaid: boolean = false): Job => {
     const prop = MOCK_PROPERTIES[propIdx];
     const client = MOCK_CLIENTS.find(c => c.id === prop.clientId)!;
+    
+    // Generate checklist from property's customChecklist
+    const isCompleted = status === JobStatus.COMPLETED || status === JobStatus.INSPECTED || status === JobStatus.REPORT_PENDING || status === JobStatus.PAYMENT_PENDING;
+    const isInspectorCompleted = status === JobStatus.INSPECTED || status === JobStatus.COMPLETED;
+    
+    // Property-specific checklist items
+    const propertyChecklist = (prop.customChecklist || []).map((item, idx) => ({
+        ...item,
+        id: `${id}-prop-${idx}`,
+        isCompleted: isCompleted
+    }));
+    
+    // Inspector checklist items (shared across all properties for the customer)
+    const inspectorChecklist = [
+        { id: `${id}-insp-1`, text: 'Check HVAC Filters', requiresPhoto: true, requiresVideo: false, isCompleted: isInspectorCompleted, role: Role.INSPECTOR },
+        { id: `${id}-insp-2`, text: 'Verify Smoke Detectors', requiresPhoto: false, requiresVideo: true, isCompleted: isInspectorCompleted, role: Role.INSPECTOR },
+        { id: `${id}-insp-3`, text: 'Inspect for Damages', requiresPhoto: true, requiresVideo: false, isCompleted: isInspectorCompleted, role: Role.INSPECTOR }
+    ];
+    
     return {
         id,
         propertyId: prop.id,
@@ -68,20 +136,21 @@ const generateJob = (id: string, propIdx: number, status: JobStatus, date: strin
         date,
         startTimePlanned: '11:00',
         dueTimePlanned: '15:00',
-        payoutAmount: 100 + (propIdx * 20),
-        clientChargeAmount: 150 + (propIdx * 30),
+        payoutAmount: prop.defaultCleanerPay || 100,
+        inspectorPayoutAmount: prop.defaultInspectorPay || 50,
+        clientChargeAmount: prop.defaultClientPay || 150,
         assignedCleanerId: cleanerId,
         assignedInspectorId: 'u3',
         inventoryOverrides: [],
         checklist: [
-            { id: `c-${id}-1`, text: 'Clean Main Area', requiresPhoto: true, requiresVideo: false, isCompleted: status === JobStatus.COMPLETED || status === JobStatus.INSPECTED || status === JobStatus.REPORT_PENDING || status === JobStatus.PAYMENT_PENDING },
-            { id: `c-${id}-2`, text: 'Sanitize Bathroom', requiresPhoto: false, requiresVideo: false, isCompleted: status === JobStatus.COMPLETED || status === JobStatus.INSPECTED || status === JobStatus.REPORT_PENDING || status === JobStatus.PAYMENT_PENDING },
-            { id: `c-${id}-3`, text: 'Check Damages', role: Role.INSPECTOR, requiresPhoto: true, requiresVideo: false, isCompleted: status === JobStatus.INSPECTED || status === JobStatus.COMPLETED }
+            ...propertyChecklist,    // Property-specific items from customChecklist
+            ...inspectorChecklist    // Inspector items (shared for customer)
         ],
         issues: status === JobStatus.REPORT_PENDING ? [{ id: `iss-${id}`, text: 'Broken glass', severity: 'LOW', createdAt: date, createdBy: cleanerId }] : [],
         media: { issuePhotos: [] },
         isClientPaid: isPaid,
         isCleanerPaid: isPaid,
+        isInspectorPaid: isPaid,
         ...(status === JobStatus.COMPLETED || status === JobStatus.REPORT_PENDING || status === JobStatus.INSPECTED || status === JobStatus.PAYMENT_PENDING ? {
             startedAt: `${date}T11:05:00`,
             endedAt: `${date}T14:45:00`

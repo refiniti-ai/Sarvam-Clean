@@ -4,12 +4,12 @@ import { JobStatus, Job, Role, ChecklistItem } from '../types';
 import { StatusPill } from '../components/ui/StatusPill';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
-import { formatTime, formatDate, getCurrentDateInTimezone } from '../utils';
-import { Calendar as CalendarIcon, MoreHorizontal, Clock, User, CheckSquare, Plus, Trash, AlertTriangle, Calendar, UserPlus, RefreshCw, MessageSquare } from 'lucide-react';
+import { formatTime, formatDate, getCurrentDateInTimezone, parseLocalDate } from '../utils';
+import { MoreHorizontal, Clock, User, CheckSquare, Plus, Trash, AlertTriangle, Calendar, UserPlus, RefreshCw, MessageSquare, MapPin } from 'lucide-react';
 import { JobExecution } from './JobExecution';
 
 export const AdminDashboard: React.FC = () => {
-  const { jobs, t, addJob, updateJob, properties, getProperty, users, inspectorChecklist, updateInspectorChecklist, currentUser } = useApp();
+  const { jobs, t, addJob, updateJob, properties, getProperty, users, clients, inspectorChecklist, updateInspectorChecklist, currentUser, activeRole } = useApp();
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [isNewJobOpen, setIsNewJobOpen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -46,7 +46,7 @@ export const AdminDashboard: React.FC = () => {
   // Helper: Incomplete Check
   const todayStr = new Date().toISOString().split('T')[0];
   const isIncomplete = (j: Job) => {
-      const isPast = new Date(j.date) < new Date(todayStr);
+      const isPast = parseLocalDate(j.date) < parseLocalDate(todayStr);
       const isDone = [JobStatus.COMPLETED, JobStatus.INSPECTED, JobStatus.PAYMENT_PENDING, JobStatus.REPORT_PENDING, JobStatus.REPORT_SENT, JobStatus.CANCELLED].includes(j.status);
       return isPast && !isDone;
   };
@@ -64,7 +64,7 @@ export const AdminDashboard: React.FC = () => {
           return j.status === JobStatus.SCHEDULED && !isIncomplete(j);
       }
       return j.status === filterStatus;
-  }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  }).sort((a, b) => parseLocalDate(a.date).getTime() - parseLocalDate(b.date).getTime());
 
   const isCleanerAvailable = (cleanerId: string, date: string) => {
       const cleaner = users.find(u => u.id === cleanerId);
@@ -74,30 +74,48 @@ export const AdminDashboard: React.FC = () => {
 
   const handleCreateJob = () => {
       const prop = getProperty(newJobPropId)!;
+      // Get the client name for display
+      const client = clients.find(c => c.id === prop.clientId);
+      
+      // Build the checklist from property's custom checklist first, then add inspector checklist items
+      const propertyChecklist = (prop.customChecklist || []).map(item => ({
+          ...item,
+          id: `${item.id}-${Date.now()}`, // Ensure unique IDs for each job
+          isCompleted: false // Reset completion status for new job
+      }));
+      
+      const inspectorItems = inspectorChecklist.map(item => ({
+          ...item,
+          id: `insp-${item.id}-${Date.now()}`, // Ensure unique IDs
+          role: Role.INSPECTOR,
+          isCompleted: false
+      }));
+      
       const newJob: Job = {
           id: `j-${Date.now()}`,
           propertyId: prop.id,
           propertyName: prop.name,
           propertyAddress: prop.address,
           clientId: prop.clientId,
-          clientName: 'Client', 
+          clientName: client?.name || 'Client', 
           status: JobStatus.SCHEDULED,
           date: newJobDate,
           startTimePlanned: newJobStart,
           dueTimePlanned: newJobDue,
           payoutAmount: prop.defaultCleanerPay || 100,
+          inspectorPayoutAmount: prop.defaultInspectorPay || 50,
           clientChargeAmount: prop.defaultClientPay || 150,
           assignedCleanerId: newJobCleaner,
           inventoryOverrides: [],
           checklist: [
-              { id: 'c1', text: 'General Clean', isCompleted: false, requiresPhoto: false, requiresVideo: false },
-              ...inspectorChecklist.map(i => ({...i, role: Role.INSPECTOR})),
-              ...(prop.customChecklist || [])
+              ...propertyChecklist,  // Property-specific checklist items first
+              ...inspectorItems       // Inspector checklist items (shared across customer properties)
           ],
           issues: [],
           media: { issuePhotos: [] },
           isClientPaid: false,
-          isCleanerPaid: false
+          isCleanerPaid: false,
+          isInspectorPaid: false
       };
       addJob(newJob);
       setIsNewJobOpen(false);
@@ -234,44 +252,54 @@ export const AdminDashboard: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6" onClick={() => setOpenMenuJobId(null)}>
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-            <h2 className="text-3xl font-bold tracking-tight text-white neon-text">{t('operations')}</h2>
-            <p className="text-muted text-sm mt-1">{t('manageCleans')}</p>
+    <div className="space-y-6 sm:space-y-10 pb-24" onClick={() => setOpenMenuJobId(null)}>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 sm:gap-8">
+        <div className="text-left">
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white neon-text leading-tight uppercase tracking-widest">{t('operations')}</h2>
+            <p className="text-muted text-xs sm:text-sm mt-2 font-medium opacity-80 uppercase tracking-widest">{t('manageCleans')}</p>
         </div>
-        <div className="flex items-center space-x-2">
-            <Button variant="secondary" size="sm" onClick={openChecklistEditor} className="border-accent/20 text-accent hover:bg-accent/10">
-                <CheckSquare size={16} className="mr-2"/> {t('editInspectorChecklist')}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+            <Button variant="secondary" size="md" onClick={openChecklistEditor} className="flex-1 border-white/10 bg-white/5 text-accent hover:bg-white/10 rounded-2xl h-12 sm:h-14 px-5 shadow-lg shadow-black/20 transition-all active:scale-95">
+                <CheckSquare size={18} className="mr-3 flex-shrink-0"/> <span className="text-[10px] font-black uppercase tracking-[0.2em] truncate">{t('editInspectorChecklist')}</span>
             </Button>
-            <Button variant="primary" size="sm" onClick={() => setIsNewJobOpen(true)}>{t('newJob')}</Button>
+            <Button variant="primary" size="md" onClick={() => setIsNewJobOpen(true)} className="flex-1 shadow-2xl shadow-accent/20 rounded-2xl h-12 sm:h-14 text-[10px] font-black uppercase tracking-[0.2em] transition-all active:scale-95">
+                <Plus size={20} className="mr-2 flex-shrink-0"/> {t('newJob')}
+            </Button>
         </div>
       </div>
 
       {/* Pending Requests Section */}
       {requestedJobs.length > 0 && (
-          <div className="glass-panel border-l-4 border-pink-500 rounded-r-xl p-4 animate-in slide-in-from-top-2">
-              <h3 className="text-sm font-bold text-pink-400 mb-3 flex items-center uppercase tracking-wide">
-                  <span className="w-2 h-2 rounded-full bg-pink-500 mr-2 animate-pulse"></span>
-                  {t('pendingRequests')}
-              </h3>
-              <div className="space-y-3">
+          <div className="glass-panel border-l-4 border-accent rounded-[2.5rem] p-6 sm:p-8 shadow-2xl shadow-accent/5 overflow-hidden">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-[11px] sm:text-xs font-black text-accent flex items-center uppercase tracking-[0.25em]">
+                    <span className="w-2.5 h-2.5 rounded-full bg-accent mr-3 animate-pulse shadow-[0_0_10px_rgba(93,200,239,0.5)]"></span>
+                    {t('pendingRequests')}
+                </h3>
+                <span className="bg-accent/10 text-accent text-[10px] font-black px-3 py-1 rounded-full border border-accent/20">{requestedJobs.length}</span>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
                   {requestedJobs.map(job => (
-                      <div key={job.id} className="bg-black/20 border border-white/10 p-3 rounded-lg flex flex-col md:flex-row md:items-center justify-between gap-3">
-                          <div className="flex items-start gap-3">
-                               <div className="bg-white/5 p-2 rounded text-center min-w-[50px] border border-white/10">
-                                  <div className="text-[10px] text-muted uppercase">{new Date(job.date).toLocaleDateString('en-US', { month: 'short'})}</div>
-                                  <div className="text-lg font-bold">{new Date(job.date).getDate()}</div>
+                      <div key={job.id} className="bg-black/30 border border-white/10 p-5 sm:p-6 rounded-[2rem] flex flex-col sm:flex-row sm:items-center justify-between gap-6 group hover:border-accent/40 transition-all duration-500 shadow-inner">
+                          <div className="flex items-center gap-5">
+                               <div className="bg-accent/10 p-4 rounded-2xl text-center min-w-[70px] border border-accent/20 shadow-lg shadow-accent/5 group-hover:scale-110 transition-transform duration-500">
+                                  <div className="text-[10px] text-accent font-black uppercase tracking-[0.2em] opacity-70">{parseLocalDate(job.date).toLocaleDateString('en-US', { month: 'short'})}</div>
+                                  <div className="text-2xl font-black text-white leading-none mt-1.5">{parseLocalDate(job.date).getDate()}</div>
                                </div>
-                               <div>
-                                   <div className="font-bold text-white">{job.propertyName}</div>
-                                   <div className="text-xs text-muted">Requested by {job.clientName}</div>
-                                   <div className="text-xs text-muted flex items-center mt-1"><Clock size={10} className="mr-1"/> {formatTime(job.startTimePlanned)}</div>
+                               <div className="min-w-0">
+                                   <div className="font-black text-xl text-white truncate leading-tight mb-1.5 uppercase font-heading tracking-tight">{job.propertyName}</div>
+                                   <div className="text-xs text-muted font-medium mb-3 flex items-center opacity-80">
+                                       <span className="w-1.5 h-1.5 rounded-full bg-white/20 mr-2"></span>
+                                       {job.clientName}
+                                   </div>
+                                   <div className="text-[10px] text-accent font-black uppercase tracking-widest flex items-center bg-accent/10 w-fit px-3 py-1.5 rounded-[0.8rem] border border-accent/20">
+                                       <Clock size={14} className="mr-2 opacity-80"/> {formatTime(job.startTimePlanned)}
+                                   </div>
                                </div>
                           </div>
-                          <div className="flex items-center gap-2">
-                              <Button size="sm" variant="danger" onClick={() => handleRequestAction(job.id, 'REJECT')}>{t('reject')}</Button>
-                              <Button size="sm" variant="primary" onClick={() => handleRequestAction(job.id, 'ACCEPT')}>{t('accept')}</Button>
+                          <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto mt-4 sm:mt-0">
+                              <Button size="md" variant="danger" className="w-full sm:w-auto h-12 px-6 rounded-[1.2rem] font-black uppercase text-[10px] tracking-widest shadow-lg shadow-red-500/5 hover:bg-red-500/20" onClick={() => handleRequestAction(job.id, 'REJECT')}>{t('reject')}</Button>
+                              <Button size="md" variant="primary" className="w-full sm:w-auto h-12 px-6 rounded-[1.2rem] font-black uppercase text-[10px] tracking-widest shadow-xl shadow-accent/20" onClick={() => handleRequestAction(job.id, 'ACCEPT')}>{t('accept')}</Button>
                           </div>
                       </div>
                   ))}
@@ -280,77 +308,84 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* Filters */}
-      <div className="flex items-center space-x-2 overflow-x-auto pb-2">
-        <div className="bg-white/5 p-1 rounded-lg flex space-x-1 border border-white/10">
-            {['ALL', 'INCOMPLETE', JobStatus.SCHEDULED, JobStatus.ACTIVE, JobStatus.REPORT_PENDING, JobStatus.INSPECTED, JobStatus.COMPLETED, JobStatus.CANCELLED].map(s => (
-                <button
-                    key={s}
-                    onClick={() => setFilterStatus(s)}
-                    className={`px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all duration-300 ${filterStatus === s ? 'bg-accent text-black shadow-[0_0_10px_rgba(163,230,53,0.3)]' : 'text-muted hover:text-white'}`}
-                >
-                    {s === 'ALL' ? 'All' : t(s.toLowerCase() as any)}
-                </button>
-            ))}
+      <div className="relative -mx-4 px-4 md:mx-0 md:px-0">
+        <div className="overflow-x-auto pb-4 scrollbar-hide">
+          <div className="bg-white/5 p-1.5 rounded-[1.5rem] inline-flex space-x-1 border border-white/10 min-w-max shadow-inner backdrop-blur-md">
+              {['ALL', 'INCOMPLETE', JobStatus.SCHEDULED, JobStatus.ACTIVE, JobStatus.REPORT_PENDING, JobStatus.INSPECTED, JobStatus.COMPLETED, JobStatus.CANCELLED].map(s => (
+                  <button
+                      key={s}
+                      onClick={() => setFilterStatus(s)}
+                      className={`px-6 py-3 rounded-[1.2rem] text-[10px] font-black uppercase tracking-[0.15em] transition-all duration-300 whitespace-nowrap ${filterStatus === s ? 'bg-gradient-to-r from-accent-dark to-accent text-white shadow-xl shadow-accent/20' : 'text-muted hover:text-white hover:bg-white/5'}`}
+                  >
+                      {s === 'ALL' ? 'All' : t(s.toLowerCase() as any)}
+                  </button>
+              ))}
+          </div>
         </div>
       </div>
 
       {/* Job Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {filteredJobs.length === 0 && <div className="text-muted text-center col-span-2 py-10">No jobs found.</div>}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-5">
+        {filteredJobs.length === 0 && <div className="text-muted font-medium text-center col-span-full py-16 bg-white/5 rounded-2xl border border-white/5 border-dashed italic">No jobs matching this filter.</div>}
         {filteredJobs.map(job => (
-            <div key={job.id} className="glass-card rounded-xl p-5 group relative transition-all duration-300 hover:-translate-y-1">
-                <div className="absolute top-5 right-5 z-20">
+            <div key={job.id} className="glass-card rounded-2xl p-4 sm:p-5 group relative transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_10px_30px_rgba(93,200,239,0.1)] border-white/5 overflow-hidden flex flex-col h-full">
+                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-accent-dark to-accent opacity-0 group-hover:opacity-100 transition-all duration-500"></div>
+                <div className="absolute top-3 right-3 z-20">
                     <button 
-                        className="text-muted hover:text-white p-1 rounded-full hover:bg-white/10 transition-colors" 
+                        className="text-muted hover:text-white p-2 rounded-xl bg-white/5 hover:bg-white/10 transition-all active:scale-90 border border-white/5 backdrop-blur-md" 
                         onClick={(e) => { e.stopPropagation(); setOpenMenuJobId(openMenuJobId === job.id ? null : job.id); }}
                     >
-                        <MoreHorizontal size={20}/>
+                        <MoreHorizontal size={18}/>
                     </button>
                     {openMenuJobId === job.id && (
-                        <div className="absolute right-0 top-8 w-48 bg-surface border border-surface2 rounded-lg shadow-xl backdrop-blur-xl py-1 z-30">
+                        <div className="absolute right-0 top-12 w-52 bg-background-light/95 border border-white/10 rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-2xl py-2 z-30">
                             {getMenuOptions(job).map((opt, idx) => (
                                 <button
                                     key={idx}
                                     onClick={(e) => { e.stopPropagation(); handleMenuAction(opt.action as any, job); }}
-                                    className={`w-full text-left px-4 py-2 text-xs flex items-center hover:bg-white/10 ${opt.color || 'text-white'}`}
+                                    className={`w-full text-left px-4 py-2.5 text-[10px] font-black uppercase tracking-wider flex items-center hover:bg-white/5 transition-all ${opt.color || 'text-white'}`}
                                 >
-                                    <opt.icon size={14} className="mr-2"/> {opt.label}
+                                    <opt.icon size={14} className="mr-3 opacity-70 group-hover:opacity-100"/> {opt.label}
                                 </button>
                             ))}
                         </div>
                     )}
                 </div>
-                <div className="flex items-start justify-between mb-4 pr-8">
-                    <div>
-                        <div className="flex items-center space-x-2 mb-1">
-                            <h3 className="font-semibold text-lg text-white">{job.propertyName}</h3>
-                            <StatusPill status={isIncomplete(job) ? "INCOMPLETE" : job.status} />
-                        </div>
-                        <p className="text-sm text-muted">{job.propertyAddress}</p>
+                
+                <div className="mb-4 pr-10">
+                    <div className="flex flex-wrap items-center gap-2 mb-3">
+                        <StatusPill status={isIncomplete(job) ? "INCOMPLETE" : job.status} className="px-2 py-0.5 rounded-full text-[8px]" />
+                        <span className="text-[9px] text-muted/40 font-black tracking-widest uppercase">#{job.id.substring(2, 8)}</span>
                     </div>
+                    <h3 className="font-black text-base text-white mb-2 leading-tight tracking-tight uppercase font-heading group-hover:text-accent transition-colors duration-500 line-clamp-1">{job.propertyName}</h3>
+                    <p className="text-xs text-muted font-medium flex items-start leading-snug opacity-80 line-clamp-2"><MapPin size={14} className="mr-2 text-accent flex-shrink-0 mt-0.5 opacity-70"/> {job.propertyAddress}</p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                    <div className="bg-black/20 rounded p-3 border border-white/5">
-                        <span className="text-[10px] uppercase text-muted block mb-1 tracking-wider">{t('timeline')}</span>
-                        <div className="text-sm font-medium text-white">{formatDate(job.date)}</div>
-                        <div className="text-xs text-muted flex items-center mt-1"><Clock size={10} className="mr-1"/>{formatTime(job.startTimePlanned)} - {formatTime(job.dueTimePlanned)}</div>
+                <div className="space-y-3 mb-4 flex-1">
+                    <div className="bg-black/40 rounded-xl p-3 border border-white/5 shadow-inner group-hover:border-accent/20 transition-all duration-500 backdrop-blur-sm">
+                        <span className="text-[9px] uppercase text-accent font-black tracking-widest block mb-2 opacity-70">{t('timeline')}</span>
+                        <div className="text-sm font-black text-white mb-1 flex items-center"><Calendar size={14} className="mr-2 text-accent"/> {formatDate(job.date)}</div>
+                        <div className="text-[10px] text-muted/90 font-bold flex items-center ml-6 tracking-wider">{formatTime(job.startTimePlanned)} - {formatTime(job.dueTimePlanned)}</div>
                     </div>
-                     <div className="bg-black/20 rounded p-3 border border-white/5">
-                        <span className="text-[10px] uppercase text-muted block mb-1 tracking-wider">{t('team')}</span>
-                        <div className="flex items-center space-x-2 mt-1">
-                            <div className="flex items-center text-xs">
-                                <span className={`w-2 h-2 rounded-full mr-2 ${job.assignedCleanerId ? 'bg-blue-500' : 'bg-red-500'}`}></span>
-                                {job.assignedCleanerId ? cleaners.find(c => c.id === job.assignedCleanerId)?.name : 'Unassigned'}
+                    <div className="bg-black/40 rounded-xl p-3 border border-white/5 shadow-inner group-hover:border-accent/20 transition-all duration-500 backdrop-blur-sm">
+                        <span className="text-[9px] uppercase text-accent font-black tracking-widest block mb-2 opacity-70">{t('team')}</span>
+                        <div className="flex items-center space-x-3">
+                            <div className="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center border border-accent/20 shadow-sm group-hover:scale-105 transition-transform duration-500">
+                                <User size={16} className="text-accent" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                                <div className={`text-sm font-black truncate leading-none ${job.assignedCleanerId ? 'text-white' : 'text-red-400 animate-pulse'}`}>
+                                    {job.assignedCleanerId ? cleaners.find(c => c.id === job.assignedCleanerId)?.name : 'Unassigned'}
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                    <Button variant="secondary" size="sm" fullWidth className="group-hover:bg-white/20" onClick={() => handleViewJob(job.id, 'EDIT')}>{t('viewDetails')}</Button>
+                <div className="flex flex-col gap-2 mt-auto pt-3 border-t border-white/5">
+                    <Button variant="secondary" size="sm" fullWidth className="h-10 rounded-xl text-[10px] font-black uppercase tracking-wider group-hover:bg-white/10" onClick={() => handleViewJob(job.id, 'EDIT')}>{t('viewDetails')}</Button>
                     {(job.status === JobStatus.REPORT_PENDING || job.status === JobStatus.INSPECTED) && (
-                        <Button variant="primary" size="sm" fullWidth className="animate-pulse shadow-[0_0_15px_rgba(163,230,53,0.3)]" onClick={() => handleViewJob(job.id, 'VIEW')}>{t('reviewReport')}</Button>
+                        <Button variant="primary" size="sm" fullWidth className="h-10 rounded-xl text-[10px] font-black uppercase tracking-wider animate-pulse shadow-lg shadow-accent/20" onClick={() => handleViewJob(job.id, 'VIEW')}>{t('reviewReport')}</Button>
                     )}
                 </div>
             </div>
@@ -363,17 +398,17 @@ export const AdminDashboard: React.FC = () => {
         onClose={() => setIsNewJobOpen(false)}
         title={t('createJob')}
         footer={
-            <>
-                <Button variant="ghost" onClick={() => setIsNewJobOpen(false)}>{t('cancel')}</Button>
-                <Button onClick={handleCreateJob} disabled={!newJobCleanerAvailable}>{t('save')}</Button>
-            </>
+            <div className="flex gap-4 w-full">
+                <Button variant="ghost" fullWidth className="h-14 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] border-white/5" onClick={() => setIsNewJobOpen(false)}>{t('cancel')}</Button>
+                <Button variant="primary" fullWidth className="h-14 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-xl shadow-accent/20" onClick={handleCreateJob} disabled={!newJobCleanerAvailable}>{t('save')}</Button>
+            </div>
         }
       >
-          <div className="space-y-4">
-              <div>
-                  <label className="text-xs text-muted block mb-1">{t('propertyName')}</label>
+          <div className="space-y-6">
+              <div className="space-y-2">
+                  <label className="text-[10px] text-accent font-black uppercase tracking-[0.2em] ml-2 block">{t('propertyName')}</label>
                   <select 
-                    className="w-full bg-black/40 border border-white/10 rounded p-2 text-text focus:border-accent outline-none"
+                    className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-sm text-white focus:border-accent outline-none shadow-inner transition-colors backdrop-blur-sm"
                     value={newJobPropId}
                     onChange={(e) => setNewJobPropId(e.target.value)}
                   >
@@ -382,11 +417,11 @@ export const AdminDashboard: React.FC = () => {
                       ))}
                   </select>
               </div>
-              <div>
-                  <label className="text-xs text-muted block mb-1">{t('date')}</label>
+              <div className="space-y-2">
+                  <label className="text-[10px] text-accent font-black uppercase tracking-[0.2em] ml-2 block">{t('date')}</label>
                   <input 
                       type="date" 
-                      className="w-full bg-black/40 border border-white/10 rounded p-2 text-text focus:border-accent outline-none"
+                      className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-sm text-white focus:border-accent outline-none shadow-inner transition-colors backdrop-blur-sm [color-scheme:dark]"
                       value={newJobDate}
                       onChange={(e) => {
                           setNewJobDate(e.target.value);
@@ -395,29 +430,29 @@ export const AdminDashboard: React.FC = () => {
                   />
               </div>
               <div className="grid grid-cols-2 gap-4">
-                  <div>
-                      <label className="text-xs text-muted block mb-1">{t('startTime')}</label>
+                  <div className="space-y-2">
+                      <label className="text-[10px] text-accent font-black uppercase tracking-[0.2em] ml-2 block">{t('startTime')}</label>
                       <input 
                           type="time" 
-                          className="w-full bg-black/40 border border-white/10 rounded p-2 text-text focus:border-accent outline-none"
+                          className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-sm text-white focus:border-accent outline-none shadow-inner transition-colors backdrop-blur-sm [color-scheme:dark]"
                           value={newJobStart}
                           onChange={(e) => setNewJobStart(e.target.value)}
                       />
                   </div>
-                  <div>
-                      <label className="text-xs text-muted block mb-1">{t('dueTime')}</label>
+                  <div className="space-y-2">
+                      <label className="text-[10px] text-accent font-black uppercase tracking-[0.2em] ml-2 block">{t('dueTime')}</label>
                       <input 
                           type="time" 
-                          className="w-full bg-black/40 border border-white/10 rounded p-2 text-text focus:border-accent outline-none"
+                          className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-sm text-white focus:border-accent outline-none shadow-inner transition-colors backdrop-blur-sm [color-scheme:dark]"
                           value={newJobDue}
                           onChange={(e) => setNewJobDue(e.target.value)}
                       />
                   </div>
               </div>
-              <div>
-                  <label className="text-xs text-muted block mb-1">{t('assignCleaner')}</label>
+              <div className="space-y-2">
+                  <label className="text-[10px] text-accent font-black uppercase tracking-[0.2em] ml-2 block">{t('assignCleaner')}</label>
                   <select 
-                    className="w-full bg-black/40 border border-white/10 rounded p-2 text-text focus:border-accent outline-none"
+                    className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-sm text-white focus:border-accent outline-none shadow-inner transition-colors backdrop-blur-sm"
                     value={newJobCleaner}
                     onChange={(e) => setNewJobCleaner(e.target.value)}
                   >
@@ -432,8 +467,8 @@ export const AdminDashboard: React.FC = () => {
                       })}
                   </select>
                   {!newJobCleanerAvailable && (
-                      <div className="text-red-400 text-xs mt-1 flex items-center">
-                          <AlertTriangle size={12} className="mr-1"/> Selected cleaner is unavailable on this date.
+                      <div className="text-red-400 text-[10px] font-bold mt-2 ml-2 flex items-center bg-red-400/10 p-2 rounded-lg border border-red-400/20">
+                          <AlertTriangle size={14} className="mr-2"/> Selected cleaner is unavailable on this date.
                       </div>
                   )}
               </div>
@@ -445,13 +480,13 @@ export const AdminDashboard: React.FC = () => {
         isOpen={!!actionModalType}
         onClose={() => setActionModalType(null)}
         title={actionModalType ? actionModalType.replace('_', ' ') : ''}
-        footer={<Button onClick={executeAction}>{t('save')}</Button>}
+        footer={<Button variant="primary" fullWidth className="h-14 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-xl shadow-accent/20" onClick={executeAction}>{t('save')}</Button>}
       >
           {actionModalType === 'REASSIGN' && (
-              <div>
-                  <label className="text-xs text-muted block mb-1">{t('assignCleaner')}</label>
+              <div className="space-y-2">
+                  <label className="text-[10px] text-accent font-black uppercase tracking-[0.2em] ml-2 block">{t('assignCleaner')}</label>
                   <select 
-                    className="w-full bg-black/40 border border-white/10 rounded p-2 text-text focus:border-accent outline-none"
+                    className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-sm text-white focus:border-accent outline-none shadow-inner transition-colors backdrop-blur-sm"
                     value={newCleanerId}
                     onChange={(e) => setNewCleanerId(e.target.value)}
                   >
@@ -463,10 +498,10 @@ export const AdminDashboard: React.FC = () => {
               </div>
           )}
           {actionModalType === 'ASSIGN_INSPECTOR' && (
-              <div>
-                  <label className="text-xs text-muted block mb-1">{t('assignInspector')}</label>
+              <div className="space-y-2">
+                  <label className="text-[10px] text-accent font-black uppercase tracking-[0.2em] ml-2 block">{t('assignInspector')}</label>
                   <select 
-                    className="w-full bg-black/40 border border-white/10 rounded p-2 text-text focus:border-accent outline-none"
+                    className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-sm text-white focus:border-accent outline-none shadow-inner transition-colors backdrop-blur-sm"
                     value={newInspectorId}
                     onChange={(e) => setNewInspectorId(e.target.value)}
                   >
@@ -478,24 +513,25 @@ export const AdminDashboard: React.FC = () => {
               </div>
           )}
           {actionModalType === 'RESCHEDULE' && (
-               <div>
-                  <label className="text-xs text-muted block mb-1">{t('date')}</label>
+               <div className="space-y-2">
+                  <label className="text-[10px] text-accent font-black uppercase tracking-[0.2em] ml-2 block">{t('date')}</label>
                   <input 
                       type="date" 
-                      className="w-full bg-black/40 border border-white/10 rounded p-2 text-text focus:border-accent outline-none"
+                      className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-sm text-white focus:border-accent outline-none shadow-inner transition-colors backdrop-blur-sm [color-scheme:dark]"
                       value={rescheduleDate}
                       onChange={(e) => setRescheduleDate(e.target.value)}
                   />
               </div>
           )}
           {actionModalType === 'RECLEAN_NOTE' && (
-              <div>
-                  <label className="text-xs text-muted block mb-1">Reclean Note</label>
+              <div className="space-y-2">
+                  <label className="text-[10px] text-accent font-black uppercase tracking-[0.2em] ml-2 block">Reclean Note</label>
                   <textarea 
-                    className="w-full bg-black/40 border border-white/10 rounded p-2 text-text focus:border-accent outline-none"
-                    rows={3}
+                    className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-sm text-white focus:border-accent outline-none shadow-inner transition-colors backdrop-blur-sm"
+                    rows={4}
                     value={recleanNote}
                     onChange={(e) => setRecleanNote(e.target.value)}
+                    placeholder="Enter instructions for reclean..."
                   />
               </div>
           )}
@@ -506,25 +542,33 @@ export const AdminDashboard: React.FC = () => {
         isOpen={isChecklistModalOpen}
         onClose={() => setIsChecklistModalOpen(false)}
         title={t('editInspectorChecklist')}
-        footer={<Button onClick={saveChecklist}>{t('save')}</Button>}
+        footer={<Button variant="primary" fullWidth className="h-14 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] shadow-xl shadow-accent/20" onClick={saveChecklist}>{t('save')}</Button>}
       >
-          <div className="space-y-3">
+          <div className="space-y-4">
               {tempChecklist.map((item, idx) => (
-                  <div key={item.id} className="flex gap-2 items-center">
-                      <input 
-                        className="flex-1 bg-black/40 border border-white/10 rounded p-2 text-sm text-text focus:border-accent outline-none"
-                        value={item.text}
-                        onChange={(e) => updateTempItem(item.id, 'text', e.target.value)}
-                        placeholder="Checklist Item..."
-                      />
-                      <label className="flex items-center space-x-1 cursor-pointer bg-white/5 p-2 rounded">
-                          <input type="checkbox" checked={item.requiresPhoto} onChange={(e) => updateTempItem(item.id, 'requiresPhoto', e.target.checked)} className="accent-accent" />
-                          <span className="text-[10px]">Photo</span>
-                      </label>
-                      <button onClick={() => removeTempItem(item.id)} className="text-muted hover:text-danger"><Trash size={16}/></button>
+                  <div key={item.id} className="flex gap-3 items-center group">
+                      <div className="flex-1 bg-black/40 border border-white/10 rounded-2xl p-1.5 flex flex-col sm:flex-row sm:items-center focus-within:border-accent transition-colors shadow-inner backdrop-blur-sm gap-3">
+                        <input 
+                            className="flex-1 bg-transparent border-none p-3 text-sm text-white outline-none placeholder:text-muted/40"
+                            value={item.text}
+                            onChange={(e) => updateTempItem(item.id, 'text', e.target.value)}
+                            placeholder="Checklist Item..."
+                        />
+                        <div className="flex items-center justify-end gap-2 pr-2 pb-2 sm:pb-0">
+                            <label className="flex items-center space-x-2 cursor-pointer bg-white/5 hover:bg-white/10 p-2.5 rounded-xl transition-colors border border-white/5 min-w-[80px] justify-center">
+                                <input type="checkbox" checked={item.requiresPhoto} onChange={(e) => updateTempItem(item.id, 'requiresPhoto', e.target.checked)} className="accent-accent w-4 h-4 rounded" />
+                                <span className="text-[10px] font-black uppercase tracking-wider text-muted group-hover:text-white transition-colors">Photo</span>
+                            </label>
+                            <button onClick={() => removeTempItem(item.id)} className="w-11 h-11 flex items-center justify-center text-muted hover:text-red-400 hover:bg-red-400/10 rounded-xl transition-all border border-white/5">
+                                <Trash size={18}/>
+                            </button>
+                        </div>
+                      </div>
                   </div>
               ))}
-              <Button variant="outline" size="sm" fullWidth onClick={addChecklistItem} className="border-dashed"><Plus size={14} className="mr-2"/> Add Item</Button>
+              <Button variant="secondary" size="md" fullWidth onClick={addChecklistItem} className="border-dashed border-2 h-14 rounded-2xl border-white/10 text-muted hover:text-white hover:border-accent/40 bg-white/5">
+                <Plus size={20} className="mr-3"/> <span className="text-[10px] font-black uppercase tracking-[0.2em]">Add Item</span>
+              </Button>
           </div>
       </Modal>
     </div>

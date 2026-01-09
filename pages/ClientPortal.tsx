@@ -4,7 +4,7 @@ import { JobStatus, Job, Property } from '../types';
 import { StatusPill } from '../components/ui/StatusPill';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
-import { formatDate, getCurrentDateInTimezone, formatTime } from '../utils';
+import { formatDate, getCurrentDateInTimezone, formatTime, parseLocalDate } from '../utils';
 import { Home, TrendingUp, Plus, Clock, CheckCircle, Calendar, XCircle, AlertCircle } from 'lucide-react';
 import { JobExecution } from './JobExecution';
 
@@ -26,7 +26,7 @@ export const ClientPortal: React.FC = () => {
   
   // Helper for Incomplete
   const isIncomplete = (job: Job) => {
-      const isPast = new Date(job.date) < new Date(todayStr);
+      const isPast = parseLocalDate(job.date) < parseLocalDate(todayStr);
       const isDone = [JobStatus.COMPLETED, JobStatus.INSPECTED, JobStatus.PAYMENT_PENDING, JobStatus.REPORT_PENDING, JobStatus.REPORT_SENT, JobStatus.CANCELLED].includes(job.status);
       return isPast && !isDone;
   };
@@ -83,76 +83,82 @@ export const ClientPortal: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24">
        {/* Dashboard Stats Section (Top of Dashboard Tab) */}
-       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-            <div className="bg-surface border border-surface2 p-4 rounded-xl">
-                <div className="text-muted text-xs uppercase mb-1">{t('active')}</div>
-                <div className="text-2xl font-bold text-white">{activeJobs.length}</div>
+       <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
+            <div className="bg-surface border border-surface2 p-4 rounded-2xl group hover:border-accent/30 transition-all shadow-lg">
+                <div className="text-muted text-[10px] sm:text-xs uppercase font-black tracking-widest mb-1.5 opacity-70">{t('active')}</div>
+                <div className="text-2xl sm:text-3xl font-black text-white neon-text">{activeJobs.length}</div>
             </div>
-            <div className="bg-surface border border-surface2 p-4 rounded-xl">
-                <div className="text-muted text-xs uppercase mb-1">{t('scheduledCleans')}</div>
-                <div className="text-2xl font-bold text-white flex items-center">
-                    <Calendar size={18} className="mr-2 text-muted"/> {scheduledJobs.length}
+            <div className="bg-surface border border-surface2 p-4 rounded-2xl group hover:border-accent/30 transition-all shadow-lg">
+                <div className="text-muted text-[10px] sm:text-xs uppercase font-black tracking-widest mb-1.5 opacity-70">{t('scheduledCleans')}</div>
+                <div className="text-2xl sm:text-3xl font-black text-white flex items-center neon-text">
+                    <Calendar size={20} className="mr-2 text-accent/60 sm:w-6 sm:h-6"/> {scheduledJobs.length}
                 </div>
             </div>
-            <div className="bg-surface border border-surface2 p-4 rounded-xl">
-                <div className="text-muted text-xs uppercase mb-1">{t('cleansCompleted')}</div>
-                <div className="text-2xl font-bold text-blue-400 flex items-center">
-                    <CheckCircle size={18} className="mr-2"/> {completedJobs.length}
+            <div className="bg-surface border border-surface2 p-4 rounded-2xl group hover:border-accent/30 transition-all shadow-lg">
+                <div className="text-muted text-[10px] sm:text-xs uppercase font-black tracking-widest mb-1.5 opacity-70">{t('cleansCompleted')}</div>
+                <div className="text-2xl sm:text-3xl font-black text-blue-400 flex items-center neon-text">
+                    <CheckCircle size={20} className="mr-2 text-blue-400/60 sm:w-6 sm:h-6"/> {completedJobs.length}
                 </div>
             </div>
-            <div className="bg-surface border border-surface2 p-4 rounded-xl">
-                <div className="text-muted text-xs uppercase mb-1">{t('spendHistory')}</div>
-                <div className="text-2xl font-bold text-accent flex items-center">
-                    <TrendingUp size={18} className="mr-2"/> ${totalSpend.toLocaleString()}
+            <div className="bg-surface border border-surface2 p-4 rounded-2xl group hover:border-accent/30 transition-all shadow-lg">
+                <div className="text-muted text-[10px] sm:text-xs uppercase font-black tracking-widest mb-1.5 opacity-70">{t('spendHistory')}</div>
+                <div className="text-2xl sm:text-3xl font-black text-accent flex items-center neon-text">
+                    <TrendingUp size={20} className="mr-2 text-accent/60 sm:w-6 sm:h-6"/> ${totalSpend.toLocaleString()}
                 </div>
             </div>
       </div>
 
       <div className="flex flex-col space-y-4">
-          <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold">{t('jobs')}</h3>
-              <Button size="sm" variant="outline" onClick={() => {
+          <div className="flex flex-col xs:flex-row items-start xs:items-center justify-between gap-3">
+              <h3 className="text-lg sm:text-xl font-black text-white uppercase tracking-widest">{t('jobs')}</h3>
+              <Button size="sm" variant="outline" className="w-full xs:w-auto h-10 sm:h-11 text-[10px] sm:text-xs px-4 rounded-xl font-black uppercase tracking-widest shadow-xl shadow-accent/5" onClick={() => {
                   if (myProperties.length > 0) setRequestPropId(myProperties[0].id);
+                  // Reset date to current date when opening modal
+                  setRequestDate(getCurrentDateInTimezone(currentUser.timezone));
                   setIsRequestOpen(true);
-              }}><Plus size={14} className="mr-1"/> {t('requestService')}</Button>
+              }}><Plus size={16} className="mr-2 flex-shrink-0"/> {t('requestService')}</Button>
           </div>
 
           {/* Status Toggle */}
-          <div className="overflow-x-auto pb-2">
-              <div className="flex space-x-2 bg-white/5 p-1 rounded-lg border border-white/10">
-                  {filterOptions.map(s => (
-                    <button
-                        key={s}
-                        onClick={() => setStatusFilter(s)}
-                        className={`px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all duration-300 ${statusFilter === s ? 'bg-accent text-black shadow-[0_0_10px_rgba(163,230,53,0.3)]' : 'text-muted hover:text-white'}`}
-                    >
-                        {s === 'ALL' ? 'All' : (typeof s === 'string' ? s : s)}
-                    </button>
-                  ))}
+          <div className="relative -mx-4 px-4 md:mx-0 md:px-0">
+              <div className="overflow-x-auto pb-3 scrollbar-hide">
+                  <div className="inline-flex space-x-1 sm:space-x-2 bg-white/5 p-1 rounded-xl border border-white/10 min-w-max shadow-inner">
+                      {filterOptions.map(s => (
+                        <button
+                            key={s}
+                            onClick={() => setStatusFilter(s)}
+                            className={`px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all duration-300 whitespace-nowrap ${statusFilter === s ? 'bg-gradient-to-r from-accent-dark to-accent text-white shadow-lg' : 'text-muted hover:text-white hover:bg-white/5'}`}
+                        >
+                            {s === 'ALL' ? 'All' : (typeof s === 'string' ? s : s)}
+                        </button>
+                      ))}
+                  </div>
               </div>
           </div>
 
           <div className="space-y-3">
-              {filteredJobs.length === 0 && <div className="text-muted text-center py-10">No jobs found.</div>}
+              {filteredJobs.length === 0 && <div className="text-muted text-center py-12 sm:py-16 bg-white/5 rounded-2xl border border-white/5 border-dashed italic text-sm sm:text-base">No jobs found.</div>}
               {filteredJobs.map(job => (
-                  <div key={job.id} className="glass-card p-4 rounded-xl flex items-center justify-between hover:border-white/20 transition-all">
-                      <div className="flex items-start space-x-4">
-                           <div className="bg-white/5 p-3 rounded-lg text-center min-w-[60px] border border-white/10">
-                              <div className="text-[10px] text-muted uppercase">{new Date(job.date).toLocaleDateString('en-US', { month: 'short'})}</div>
-                              <div className="text-xl font-bold text-white">{new Date(job.date).getDate()}</div>
+                  <div key={job.id} className="glass-card p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 group hover:border-accent/20 transition-all duration-300 shadow-xl border-white/5">
+                      <div className="flex items-start gap-4">
+                           <div className="bg-accent/10 p-2.5 sm:p-3 rounded-2xl text-center min-w-[55px] sm:min-w-[60px] border border-accent/20 shadow-inner group-hover:scale-105 transition-transform">
+                              <div className="text-[8px] sm:text-[10px] text-accent/60 font-black uppercase tracking-widest">{parseLocalDate(job.date).toLocaleDateString('en-US', { month: 'short'})}</div>
+                              <div className="text-lg sm:text-xl font-black text-white">{parseLocalDate(job.date).getDate()}</div>
                           </div>
-                          <div>
-                              <h4 className="font-bold text-lg text-white">{job.propertyName}</h4>
-                              <div className="text-sm text-muted">{job.propertyAddress}</div>
-                              <div className="flex items-center gap-2 mt-1">
+                          <div className="min-w-0">
+                              <h4 className="font-bold text-base sm:text-lg text-white leading-tight mb-1 truncate">{job.propertyName}</h4>
+                              <div className="text-[11px] sm:text-sm text-muted font-medium mb-2 truncate opacity-80">{job.propertyAddress}</div>
+                              <div className="flex flex-wrap items-center gap-2">
                                 <StatusPill status={isIncomplete(job) ? "INCOMPLETE" : job.status} />
-                                <span className="text-xs text-muted"><Clock size={10} className="inline mr-1"/>{formatTime(job.startTimePlanned)}</span>
+                                <span className="text-[10px] sm:text-xs text-accent font-bold bg-accent/5 px-2 py-0.5 rounded-lg border border-accent/10 flex items-center">
+                                    <Clock size={10} className="mr-1.5 sm:w-3 sm:h-3"/>{formatTime(job.startTimePlanned)}
+                                </span>
                               </div>
                           </div>
                       </div>
-                      <Button variant="outline" size="sm" onClick={() => setSelectedJobId(job.id)}>{t('viewDetails')}</Button>
+                      <Button variant="secondary" size="sm" className="h-10 sm:h-11 px-5 sm:px-6 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-widest hover:bg-white/10" onClick={() => setSelectedJobId(job.id)}>{t('viewDetails')}</Button>
                   </div>
               ))}
           </div>
@@ -176,7 +182,7 @@ export const ClientPortal: React.FC = () => {
                   <label className="text-xs text-muted block mb-1">{t('date')}</label>
                   <input 
                       type="date" 
-                      className="w-full bg-black/40 border border-white/10 rounded p-2 text-text focus:border-accent outline-none"
+                      className="w-full bg-black/40 border border-white/10 rounded p-2 text-text focus:border-accent outline-none [color-scheme:dark]"
                       value={requestDate}
                       onChange={(e) => setRequestDate(e.target.value)}
                   />

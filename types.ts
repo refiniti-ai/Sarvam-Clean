@@ -80,7 +80,8 @@ export interface Job {
   dueTimePlanned: string;
   startedAt?: string;
   endedAt?: string;
-  payoutAmount: number;
+  payoutAmount: number; // Cleaner payout
+  inspectorPayoutAmount?: number; // Inspector payout
   clientChargeAmount?: number;
   assignedCleanerId?: string;
   assignedInspectorId?: string;
@@ -99,6 +100,7 @@ export interface Job {
   // Payment Tracking
   isClientPaid?: boolean;
   isCleanerPaid?: boolean;
+  isInspectorPaid?: boolean;
 }
 
 export interface Property {

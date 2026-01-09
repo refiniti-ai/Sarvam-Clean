@@ -16,23 +16,33 @@ export const TIMEZONES = [
   "Europe/London"
 ];
 
-export const getCurrentDateInTimezone = (timezone: string = 'America/Phoenix') => {
-  return new Date().toLocaleDateString('en-CA', { timeZone: timezone });
+export const getCurrentDateInTimezone = (timezone?: string) => {
+  // Get current date in local timezone (or specified timezone)
+  // Use 'en-CA' locale to get YYYY-MM-DD format
+  if (timezone) {
+    return new Date().toLocaleDateString('en-CA', { timeZone: timezone });
+  }
+  // If no timezone, use local date
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+// Parse a YYYY-MM-DD date string as local time (not UTC)
+export const parseLocalDate = (dateStr: string): Date => {
+  if (dateStr && dateStr.length === 10 && dateStr.includes('-')) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  return new Date(dateStr);
 };
 
 export const formatDate = (dateStr: string) => {
   // Fix timezone offset issue by treating YYYY-MM-DD as local
-  // If it's a simple date string (length 10, contains hyphens), parse manually to local midnight
-  if (dateStr && dateStr.length === 10 && dateStr.includes('-')) {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      return new Date(y, m - 1, d).toLocaleDateString('en-US', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric'
-      });
-  }
-  
-  return new Date(dateStr).toLocaleDateString('en-US', {
+  const date = parseLocalDate(dateStr);
+  return date.toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
     day: 'numeric'

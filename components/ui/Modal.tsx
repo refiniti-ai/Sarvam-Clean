@@ -1,6 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
-import { Button } from './Button';
 
 interface ModalProps {
     isOpen: boolean;
@@ -11,22 +10,49 @@ interface ModalProps {
 }
 
 export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer }) => {
+    // Prevent body scroll when modal is open
+    useEffect(() => {
+        if (isOpen) {
+            document.body.style.overflow = 'hidden';
+        } else {
+            document.body.style.overflow = '';
+        }
+        return () => {
+            document.body.style.overflow = '';
+        };
+    }, [isOpen]);
+
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-            <div className="bg-surface border border-surface2 rounded-xl w-full max-w-md shadow-2xl scale-100 animate-in zoom-in-95 duration-200">
-                <div className="flex justify-between items-center p-4 border-b border-surface2">
-                    <h3 className="text-lg font-bold text-white">{title}</h3>
-                    <button onClick={onClose} className="text-muted hover:text-white transition-colors">
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 ">
+            {/* Overlay */}
+            <div 
+                className="absolute inset-0 bg-[rgba(5,32,58,0.9)] backdrop-blur-xl"
+                onClick={onClose}
+            />
+            
+            {/* Modal Content */}
+            <div className="relative bg-background-light border border-white/10 rounded-[24px] w-full max-w-lg shadow-[0_20px_60px_rgba(0,0,0,0.5)]  max-h-[90vh] flex flex-col overflow-hidden">
+                {/* Header */}
+                <div className="flex justify-between items-center p-6 border-b border-white/5 flex-shrink-0 bg-gradient-to-r from-transparent via-white/[0.02] to-transparent">
+                    <h3 className="text-xl font-bold text-white font-heading uppercase tracking-[0.15em]">{title}</h3>
+                    <button 
+                        onClick={onClose} 
+                        className="w-10 h-10 flex items-center justify-center text-muted-light hover:text-white transition-all rounded-full bg-white/5 hover:bg-white/10 active:scale-90 border border-white/10 hover:border-accent/30 hover:shadow-[0_0_20px_rgba(93,200,239,0.2)]"
+                    >
                         <X size={20} />
                     </button>
                 </div>
-                <div className="p-4 max-h-[70vh] overflow-y-auto">
+                
+                {/* Body */}
+                <div className="p-6 overflow-y-auto flex-1">
                     {children}
                 </div>
+                
+                {/* Footer */}
                 {footer && (
-                    <div className="p-4 border-t border-surface2 flex justify-end gap-2 bg-surface2/30 rounded-b-xl">
+                    <div className="p-6 border-t border-white/5 flex flex-col sm:flex-row justify-end gap-3 bg-black/20 flex-shrink-0">
                         {footer}
                     </div>
                 )}
